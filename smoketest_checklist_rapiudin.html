@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smoke Test Checklist</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f12;--surface:#14171c;--surface2:#1c2028;--border:#2a2f3a;--border2:#353b47;
+  --text:#e8eaf0;--muted:#6b7280;--dim:#3d4455;
+  --pass:#22c55e;--fail:#ef4444;--skip:#f59e0b;--block:#8b5cf6;--exec:#3b82f6;
+  --radius:6px;--mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;min-height:100vh;line-height:1.5}
+
+/* TOP BAR */
+.top-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;gap:12px;flex-wrap:wrap}
+.logo{font-family:var(--mono);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.logo-dot{width:7px;height:7px;border-radius:50%;background:var(--pass);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.tag{font-family:var(--mono);font-size:10px;padding:2px 7px;border-radius:3px;border:1px solid var(--border2);color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.top-bar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{font-family:var(--mono);font-size:11px;padding:6px 13px;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--muted);cursor:pointer;letter-spacing:.04em;transition:all .15s;white-space:nowrap}
+.btn:hover{border-color:#3b82f6;color:#60a5fa}
+.btn.danger:hover{border-color:var(--fail);color:var(--fail)}
+.btn.primary{border-color:#3b82f6;color:#60a5fa;background:#0f1f35}
+.btn.green{border-color:var(--pass);color:var(--pass);background:#0a1f12}
+.btn.add-btn{border-color:var(--pass);color:var(--pass);background:#0a1f12;display:flex;align-items:center;gap:5px}
+.btn.add-btn:hover{background:#0d2918}
+.btn.icon-btn{padding:5px 8px;font-size:12px;line-height:1}
+
+/* STAT BAND */
+.stat-band{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.stat-chip{display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:4px;border:1px solid var(--border2);background:var(--surface2);white-space:nowrap}
+.stat-chip-label{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.stat-chip-val{font-family:var(--mono);font-size:15px;font-weight:600}
+.stat-chip-val.total{color:var(--text)}
+.stat-chip-val.exec{color:var(--exec)}
+.stat-chip-val.pass{color:var(--pass)}
+.stat-chip-val.fail{color:var(--fail)}
+.stat-chip-val.block{color:var(--block)}
+.stat-chip-val.toexec{color:var(--skip)}
+.prog-wrap{flex:1;min-width:120px;display:flex;align-items:center;gap:8px}
+.prog-track{flex:1;height:4px;background:var(--surface2);border-radius:99px;overflow:hidden}
+.prog-fill{height:4px;border-radius:99px;background:var(--pass);transition:width .3s}
+.prog-pct{font-family:var(--mono);font-size:12px;color:var(--pass);min-width:32px;text-align:right}
+
+/* LAYOUT */
+.layout{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 100px)}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:14px 0;position:sticky;top:100px;height:calc(100vh - 100px);overflow-y:auto;display:flex;flex-direction:column}
+.sidebar-title{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;padding:0 14px 10px;border-bottom:1px solid var(--border);margin-bottom:6px;flex-shrink:0}
+#sidebar-nav{flex:1;overflow-y:auto}
+.sidebar-item{display:flex;align-items:center;gap:8px;padding:8px 14px;cursor:pointer;transition:background .1s;border-left:2px solid transparent;position:relative}
+.sidebar-item:hover{background:var(--surface2)}
+.sidebar-item.active{border-left-color:var(--exec);background:var(--surface2)}
+.sidebar-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.sidebar-label{font-size:12px;color:var(--text);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar-count{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.sidebar-del{display:none;font-size:13px;color:var(--fail);padding:2px 5px;border-radius:3px;cursor:pointer;line-height:1}
+.sidebar-del:hover{background:rgba(239,68,68,.15)}
+.sidebar-item:hover .sidebar-del{display:block}
+.sidebar-add-btn{margin:8px 14px 14px;padding:7px 10px;border:1px dashed var(--border2);border-radius:var(--radius);background:transparent;color:var(--muted);cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.04em;width:calc(100% - 28px);transition:all .2s;text-align:center}
+.sidebar-add-btn:hover{border-color:var(--pass);color:var(--pass);background:#0a1f12}
+
+/* MAIN */
+.main{padding:18px 20px;overflow-x:auto}
+.page-title{font-family:var(--mono);font-size:17px;font-weight:600;letter-spacing:-.02em;margin-bottom:2px}
+.page-sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+
+/* SECTION */
+.section{margin-bottom:14px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.section-head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--border);cursor:pointer;user-select:none}
+.section-head:hover{background:var(--surface2)}
+.section-bar{width:3px;height:15px;border-radius:2px;flex-shrink:0}
+.section-name{font-family:var(--mono);font-size:12px;font-weight:500;flex:1}
+.section-pill{font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:3px;border:1px solid}
+.chevron{width:13px;height:13px;color:var(--muted);transition:transform .2s;flex-shrink:0}
+.chevron.open{transform:rotate(90deg)}
+.section-actions{display:flex;gap:5px;align-items:center;margin-left:4px}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:1600px}
+thead tr{background:var(--surface2)}
+thead th{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;padding:7px 8px;border:1px solid var(--border);text-align:left;white-space:nowrap}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+tbody td{padding:5px 8px;border:1px solid var(--border);vertical-align:middle}
+.td-num{font-family:var(--mono);font-size:11px;color:var(--dim);text-align:center;white-space:nowrap}
+.td-fix{font-size:12px;color:var(--text);white-space:nowrap}
+.td-inp{font-family:var(--mono);font-size:11px;border:1px solid transparent;background:transparent;color:var(--muted);padding:3px 5px;border-radius:4px;outline:none;width:100%;min-width:80px;transition:border-color .15s}
+.td-inp:focus{border-color:var(--border2);background:var(--surface);color:var(--text)}
+.td-sel{font-family:var(--mono);font-size:11px;border:1px solid var(--border2);background:var(--surface);color:var(--muted);padding:3px 5px;border-radius:4px;cursor:pointer;outline:none;width:100%}
+.td-sel.to-be-executed{border-color:var(--skip);color:var(--skip);background:#1c1206}
+.td-sel.passed{border-color:var(--pass);color:var(--pass);background:#0a1f12}
+.td-sel.failed{border-color:var(--fail);color:var(--fail);background:#1a0505}
+.td-sel.blocked{border-color:var(--block);color:var(--block);background:#160f2a}
+
+/* Module row drag handle */
+.drag-handle{cursor:grab;color:var(--dim);font-size:14px;padding:0 4px;line-height:1;user-select:none}
+.drag-handle:active{cursor:grabbing}
+.sortable-ghost{opacity:.4;background:var(--surface2)!important}
+
+/* MODULE add row */
+.add-module-row td{padding:0!important;border-top:1px dashed var(--border2)!important}
+.add-module-btn{width:100%;padding:8px;background:transparent;border:none;color:var(--muted);font-family:var(--mono);font-size:11px;cursor:pointer;text-align:center;letter-spacing:.04em;transition:all .2s}
+.add-module-btn:hover{color:var(--pass);background:#0a1f12}
+
+/* MODULE inline edit */
+.module-name-cell{display:flex;align-items:center;gap:6px}
+.module-name-text{flex:1;font-size:12px;color:var(--text)}
+.module-actions{display:flex;gap:4px;opacity:0;transition:opacity .15s}
+tr:hover .module-actions{opacity:1}
+.mod-action-btn{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:3px;border:1px solid var(--border2);background:transparent;color:var(--muted);cursor:pointer;line-height:1}
+.mod-action-btn.edit:hover{border-color:#60a5fa;color:#60a5fa}
+.mod-action-btn.del:hover{border-color:var(--fail);color:var(--fail)}
+.mod-inline-inp{font-family:var(--mono);font-size:11px;border:1px solid var(--exec);background:var(--surface2);color:var(--text);padding:3px 6px;border-radius:4px;outline:none;flex:1;min-width:100px}
+
+/* EXPORT BAR */
+.export-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;margin-top:18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.export-label{font-family:var(--mono);font-size:11px;color:var(--muted);flex:1}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .2s}
+.modal-overlay.show{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:24px;min-width:340px;max-width:500px;width:90%;transform:translateY(16px);transition:transform .2s;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.modal-overlay.show .modal{transform:translateY(0)}
+.modal-title{font-family:var(--mono);font-size:14px;font-weight:600;margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.modal-title::before{content:'';width:3px;height:16px;border-radius:2px;background:var(--exec);display:inline-block}
+.modal-field{margin-bottom:14px}
+.modal-label{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:5px}
+.modal-inp{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;outline:none;transition:border-color .15s}
+.modal-inp:focus{border-color:var(--exec)}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.color-picker-row{display:flex;gap:8px;flex-wrap:wrap}
+.color-swatch{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:border-color .15s}
+.color-swatch:hover,.color-swatch.selected{border-color:#fff}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;z-index:2000;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:10px 16px;font-family:var(--mono);font-size:12px;color:var(--pass);box-shadow:0 8px 24px rgba(0,0,0,.5);transform:translateY(60px);opacity:0;transition:all .3s}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.error{color:var(--fail)}
+
+@media(max-width:768px){.layout{grid-template-columns:1fr}.sidebar{display:none}}
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="logo"><div class="logo-dot"></div>SMOKE TEST</div>
+    <span class="tag" id="today-tag"></span>
+  </div>
+  <div class="top-bar-right">
+    <button class="btn danger" onclick="resetAll()">Reset</button>
+    <button class="btn" onclick="markAll('To be Executed')">Set To Be Executed</button>
+    <button class="btn primary" onclick="markAll('Passed')">Tandai semua Passed</button>
+    <button class="btn" onclick="exportCSV()">Export CSV</button>
+    <button class="btn green" onclick="exportXLSX()">Export XLSX</button>
+  </div>
+</div>
+
+<!-- STAT BAND -->
+<div class="stat-band">
+  <div class="stat-chip"><span class="stat-chip-label">Manual</span><span class="stat-chip-val total" id="sh-total">0</span></div>
+  <div class="stat-chip"><span class="stat-chip-label">To Be Executed</span><span class="stat-chip-val toexec" id="sh-tobe">0</span></div>
+  <div class="stat-chip"><span class="stat-chip-label">Executed</span><span class="stat-chip-val exec" id="sh-exec">0</span></div>
+  <div class="stat-chip"><span class="stat-chip-label">Passed</span><span class="stat-chip-val pass" id="sh-pass">0</span></div>
+  <div class="stat-chip"><span class="stat-chip-label">Failed</span><span class="stat-chip-val fail" id="sh-fail">0</span></div>
+  <div class="stat-chip"><span class="stat-chip-label">Blocked</span><span class="stat-chip-val block" id="sh-block">0</span></div>
+  <div class="prog-wrap">
+    <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+    <span class="prog-pct" id="prog-pct">0%</span>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sidebar-title">Platform</div>
+    <div id="sidebar-nav"></div>
+    <button class="sidebar-add-btn" onclick="openAddPlatformModal()">+ Tambah Platform</button>
+  </div>
+  <div class="main">
+    <div class="page-title">Checklist hari ini</div>
+    <div class="page-sub" id="page-sub"></div>
+    <div id="sections-container"></div>
+    <div class="export-bar">
+      <span class="export-label" id="export-summary"></span>
+      <button class="btn" onclick="exportCSV()">Export CSV</button>
+      <button class="btn green" onclick="exportXLSX()">Export XLSX</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD PLATFORM MODAL -->
+<div class="modal-overlay" id="modal-platform" onclick="closePlatformModal(event)">
+  <div class="modal">
+    <div class="modal-title" id="modal-platform-title">Tambah Platform Baru</div>
+    <div class="modal-field">
+      <div class="modal-label">Nama Platform</div>
+      <input class="modal-inp" id="inp-platform-name" placeholder="cth: Web Admin Panel" maxlength="60">
+    </div>
+    <div class="modal-field">
+      <div class="modal-label">Warna</div>
+      <div class="color-picker-row" id="color-picker"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closePlatformModal()">Batal</button>
+      <button class="btn primary" onclick="submitPlatform()">Simpan Platform</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD MODULE MODAL -->
+<div class="modal-overlay" id="modal-module" onclick="closeModuleModal(event)">
+  <div class="modal">
+    <div class="modal-title" id="modal-module-title">Tambah Module</div>
+    <div class="modal-field">
+      <div class="modal-label">Nama Module</div>
+      <input class="modal-inp" id="inp-module-name" placeholder="cth: Order Management" maxlength="80">
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModuleModal()">Batal</button>
+      <button class="btn primary" onclick="submitModule()">Simpan Module</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== DB (localStorage) ====================
+const DB_KEY = 'smoketest_db_v2';
+
+function loadDB(){
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if(raw) return JSON.parse(raw);
+  } catch(e){}
+  return null;
+}
+function saveDB(){
+  try { localStorage.setItem(DB_KEY, JSON.stringify({platforms, state})); } catch(e){}
+}
+
+// ==================== PLATFORM COLORS ====================
+const PALETTE = [
+  '#3b82f6','#22c55e','#a855f7','#f59e0b','#ef4444',
+  '#06b6d4','#ec4899','#f97316','#84cc16','#14b8a6'
+];
+const PILL_META = {
+  '#3b82f6':{bg:'#0f1f35',border:'#1a4a8a',text:'#60a5fa'},
+  '#22c55e':{bg:'#0a1f12',border:'#166534',text:'#4ade80'},
+  '#a855f7':{bg:'#160f2a',border:'#5b21b6',text:'#c084fc'},
+  '#f59e0b':{bg:'#1c1206',border:'#92400e',text:'#fcd34d'},
+  '#ef4444':{bg:'#1a0505',border:'#7f1d1d',text:'#f87171'},
+  '#06b6d4':{bg:'#041920',border:'#0e7490',text:'#22d3ee'},
+  '#ec4899':{bg:'#1f0515',border:'#9d174d',text:'#f472b6'},
+  '#f97316':{bg:'#1f0e03',border:'#9a3412',text:'#fb923c'},
+  '#84cc16':{bg:'#0d1f03',border:'#3f6212',text:'#a3e635'},
+  '#14b8a6':{bg:'#031f1d',border:'#0f766e',text:'#2dd4bf'},
+};
+function pillMeta(color){
+  return PILL_META[color] || {bg:'#1c2028',border:'#353b47',text:color};
+}
+function genId(prefix){ return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2,6); }
+
+// ==================== INITIAL DATA ====================
+const DEFAULT_PLATFORMS = [
+  {id:"web-grosir",name:"Web Grosir",color:"#3b82f6",
+   items:[{id:"wg0",name:"Login"},{id:"wg1",name:"Order"},{id:"wg2",name:"Pantau Pesanan"},{id:"wg3",name:"Master Produk"},{id:"wg4",name:"Pengajuan Produk"},{id:"wg5",name:"Produk Grosir"},{id:"wg6",name:"Ritel"},{id:"wg7",name:"Daftar Pesanan"},{id:"wg8",name:"Invoice Pesanan"},{id:"wg9",name:"Proses Kiriman"}]},
+  {id:"mobile-samasaama",name:"Mobile App Samasaama",color:"#22c55e",
+   items:[{id:"ms0",name:"Registration & Login"},{id:"ms1",name:"Belanja"},{id:"ms2",name:"Mutasi Saldo"},{id:"ms3",name:"Pengiriman Barang"},{id:"ms4",name:"Transaksi"}]},
+  {id:"web-monitoring",name:"Web Monitoring",color:"#a855f7",
+   items:[{id:"wm0",name:"Login"},{id:"wm1",name:"Access Module"},{id:"wm2",name:"Transaksi"},{id:"wm3",name:"Mutasi"},{id:"wm4",name:"Upgrade Account"},{id:"wm5",name:"Master Data"}]}
+];
+
+// Load from DB or defaults
+let {platforms, state} = (() => {
+  const db = loadDB();
+  if(db && db.platforms && db.state) return db;
+  // Init state from defaults
+  const s = {};
+  DEFAULT_PLATFORMS.forEach(p => {
+    p.items.forEach(item => {
+      s[`${p.id}-${item.id}`] = mkRow();
+    });
+  });
+  return {platforms: DEFAULT_PLATFORMS, state: s};
+})();
+
+function mkRow(){ return {tcId:"",tcType:"Manual",priority:"Medium",scope:"",scenario:"",preCond:"",testSteps:"",testData:"",testingType:"Functional",expectedResult:"",actualResult:"",linkEvidence:"",status:"To be Executed",tester:"",notes:""}; }
+
+const openSec = {};
+platforms.forEach(p => openSec[p.id] = true);
+
+const STATUS_OPTS = ["To be Executed","Passed","Failed","Blocked"];
+const TC_TYPES    = ["Manual","Automated","Exploratory"];
+const PRIORITIES  = ["High","Medium","Low"];
+const TEST_TYPES  = ["Functional","Regression","Smoke","Integration","UAT"];
+const HEADERS     = ["S.No.","TC ID","TC Type","Priority","Platform","Module","Scope","Scenario","Pre-Condition","Test Steps","Test Data","Testing Type","Expected Results","Actual Results","Link Evidence","Status Manual","Tester","Notes"];
+
+// ==================== STATS ====================
+function statusClass(s){ return (s||'').toLowerCase().replace(/ /g,'-'); }
+function getStats(){
+  const all = Object.values(state);
+  const total = all.length;
+  const pass  = all.filter(r=>r.status==='Passed').length;
+  const fail  = all.filter(r=>r.status==='Failed').length;
+  const block = all.filter(r=>r.status==='Blocked').length;
+  const tobe  = all.filter(r=>r.status==='To be Executed').length;
+  const exec  = pass + fail + block;
+  return {total,pass,fail,block,tobe,exec};
+}
+function updateStats(){
+  const {total,pass,fail,block,tobe,exec} = getStats();
+  document.getElementById('sh-total').textContent = total;
+  document.getElementById('sh-tobe').textContent  = tobe;
+  document.getElementById('sh-exec').textContent  = exec;
+  document.getElementById('sh-pass').textContent  = pass;
+  document.getElementById('sh-fail').textContent  = fail;
+  document.getElementById('sh-block').textContent = block;
+  const pct = total ? Math.round(exec/total*100) : 0;
+  document.getElementById('prog-fill').style.width = pct+'%';
+  document.getElementById('prog-pct').textContent  = pct+'%';
+  document.getElementById('export-summary').textContent =
+    `${total} total · ${pass} passed · ${fail} failed · ${block} blocked · ${tobe} to be executed`;
+  platforms.forEach(p => {
+    const m = pillMeta(p.color);
+    const pPass = p.items.filter(item=>state[`${p.id}-${item.id}`]?.status==='Passed').length;
+    const el = document.getElementById(`sec-pill-${p.id}`);
+    if(el) el.textContent = `${pPass}/${p.items.length}`;
+    const sb = document.getElementById(`sb-cnt-${p.id}`);
+    if(sb) sb.textContent = `${pPass}/${p.items.length}`;
+  });
+}
+
+// ==================== SIDEBAR ====================
+function renderSidebar(){
+  document.getElementById('sidebar-nav').innerHTML = platforms.map(p => {
+    const pPass = p.items.filter(item=>state[`${p.id}-${item.id}`]?.status==='Passed').length;
+    return `<div class="sidebar-item" id="sb-${p.id}" onclick="scrollToSec('${p.id}')">
+      <div class="sidebar-dot" style="background:${p.color}"></div>
+      <span class="sidebar-label" title="${esc(p.name)}">${esc(p.name)}</span>
+      <span class="sidebar-count" id="sb-cnt-${p.id}">${pPass}/${p.items.length}</span>
+      <span class="sidebar-del" title="Hapus platform" onclick="event.stopPropagation();deletePlatform('${p.id}')">✕</span>
+    </div>`;
+  }).join('');
+}
+
+// ==================== SECTIONS ====================
+function renderSections(){
+  let sno = 1;
+  document.getElementById('sections-container').innerHTML = platforms.map(p => {
+    const m = pillMeta(p.color);
+    const isOpen = openSec[p.id];
+    const pPass = p.items.filter(item=>state[`${p.id}-${item.id}`]?.status==='Passed').length;
+
+    const rows = p.items.map((item) => {
+      const key = `${p.id}-${item.id}`;
+      if(!state[key]) state[key] = mkRow();
+      const r = state[key];
+      const sc = statusClass(r.status);
+      const n = sno++;
+      return `<tr data-module-id="${item.id}" data-platform-id="${p.id}">
+        <td class="td-num" style="cursor:grab;user-select:none" title="Drag to reorder">⠿ ${n}</td>
+        <td><input class="td-inp" style="min-width:72px" placeholder="TC-001" value="${esc(r.tcId)}" oninput="setF('${key}','tcId',this.value)"></td>
+        <td><select class="td-sel" onchange="setF('${key}','tcType',this.value)">${TC_TYPES.map(t=>`<option ${r.tcType===t?'selected':''}>${t}</option>`).join('')}</select></td>
+        <td><select class="td-sel" onchange="setF('${key}','priority',this.value)">${PRIORITIES.map(t=>`<option ${r.priority===t?'selected':''}>${t}</option>`).join('')}</select></td>
+        <td class="td-fix" style="color:${p.color}">${esc(p.name)}</td>
+        <td style="min-width:150px">
+          <div class="module-name-cell" id="mod-cell-${key}">
+            <span class="module-name-text">${esc(item.name)}</span>
+            <div class="module-actions">
+              <button class="mod-action-btn edit" onclick="startEditModule('${p.id}','${item.id}')">✎</button>
+              <button class="mod-action-btn del" onclick="deleteModule('${p.id}','${item.id}')">✕</button>
+            </div>
+          </div>
+        </td>
+        <td><input class="td-inp" placeholder="Scope..." value="${esc(r.scope)}" oninput="setF('${key}','scope',this.value)"></td>
+        <td><input class="td-inp" style="min-width:140px" placeholder="Scenario..." value="${esc(r.scenario)}" oninput="setF('${key}','scenario',this.value)"></td>
+        <td><input class="td-inp" style="min-width:120px" placeholder="Pre-condition..." value="${esc(r.preCond)}" oninput="setF('${key}','preCond',this.value)"></td>
+        <td><input class="td-inp" style="min-width:150px" placeholder="1. Open... 2. Click..." value="${esc(r.testSteps)}" oninput="setF('${key}','testSteps',this.value)"></td>
+        <td><input class="td-inp" style="min-width:100px" placeholder="Test data..." value="${esc(r.testData)}" oninput="setF('${key}','testData',this.value)"></td>
+        <td><select class="td-sel" onchange="setF('${key}','testingType',this.value)">${TEST_TYPES.map(t=>`<option ${r.testingType===t?'selected':''}>${t}</option>`).join('')}</select></td>
+        <td><input class="td-inp" style="min-width:130px" placeholder="Expected result..." value="${esc(r.expectedResult)}" oninput="setF('${key}','expectedResult',this.value)"></td>
+        <td><input class="td-inp" style="min-width:130px" placeholder="Actual result..." value="${esc(r.actualResult)}" oninput="setF('${key}','actualResult',this.value)"></td>
+        <td><input class="td-inp" style="min-width:110px" placeholder="https://..." value="${esc(r.linkEvidence)}" oninput="setF('${key}','linkEvidence',this.value)"></td>
+        <td style="min-width:130px">
+          <select class="td-sel ${sc}" onchange="setStatus('${key}',this.value)">
+            ${STATUS_OPTS.map(s=>`<option value="${s}" ${r.status===s?'selected':''}>${s}</option>`).join('')}
+          </select>
+        </td>
+        <td><input class="td-inp" style="min-width:90px" placeholder="nama..." value="${esc(r.tester)}" oninput="setF('${key}','tester',this.value)"></td>
+        <td><input class="td-inp" style="min-width:110px" placeholder="catatan..." value="${esc(r.notes)}" oninput="setF('${key}','notes',this.value)"></td>
+      </tr>`;
+    }).join('');
+
+    const addRow = `<tr class="add-module-row"><td colspan="18">
+      <button class="add-module-btn" onclick="openAddModuleModal('${p.id}')">＋ Tambah Module ke ${esc(p.name)}</button>
+    </td></tr>`;
+
+    return `<div class="section" id="sec-${p.id}">
+      <div class="section-head" onclick="toggleSec('${p.id}')">
+        <div class="section-bar" style="background:${p.color}"></div>
+        <span class="section-name" style="color:${p.color}">${esc(p.name)}</span>
+        <span class="section-pill" style="background:${m.bg};border-color:${m.border};color:${m.text}" id="sec-pill-${p.id}">${pPass}/${p.items.length}</span>
+        <svg class="chevron ${isOpen?'open':''}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 4l4 4-4 4"/></svg>
+      </div>
+      ${isOpen ? `<div class="tbl-wrap"><table>
+        <thead><tr>
+          <th>S.No.</th><th>TC ID</th><th>TC Type</th><th>Priority</th><th>Platform</th><th>Module</th>
+          <th>Scope</th><th>Scenario</th><th>Pre-Condition</th><th>Test Steps</th><th>Test Data</th>
+          <th>Testing Type</th><th>Expected Results</th><th>Actual Results</th><th>Link Evidence</th>
+          <th>Status Manual</th><th>Tester</th><th>Notes</th>
+        </tr></thead>
+        <tbody id="tbody-${p.id}">${rows}${addRow}</tbody>
+      </table></div>` : ''}
+    </div>`;
+  }).join('');
+
+  // Init Sortable for each open tbody
+  platforms.forEach(p => {
+    const tbody = document.getElementById(`tbody-${p.id}`);
+    if(!tbody) return;
+    Sortable.create(tbody, {
+      animation: 150,
+      handle: 'td:first-child',
+      filter: '.add-module-row',
+      ghostClass: 'sortable-ghost',
+      onEnd(evt){
+        const pid = p.id;
+        const platform = platforms.find(x=>x.id===pid);
+        if(!platform) return;
+        const rows = Array.from(tbody.querySelectorAll('tr[data-module-id]'));
+        const newOrder = rows.map(r=>r.getAttribute('data-module-id'));
+        platform.items = newOrder.map(id => platform.items.find(it=>it.id===id)).filter(Boolean);
+        saveDB();
+        renderSections();
+        updateStats();
+        showToast('Urutan module disimpan');
+      }
+    });
+  });
+}
+
+// ==================== ACTIONS ====================
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function setF(key,field,val){ if(!state[key]) state[key]=mkRow(); state[key][field]=val; updateStats(); saveDB(); }
+function setStatus(key,val){ if(!state[key]) state[key]=mkRow(); state[key].status=val; updateStats(); saveDB(); renderSections(); }
+function toggleSec(id){ openSec[id]=!openSec[id]; renderSections(); updateStats(); }
+function scrollToSec(id){ const el=document.getElementById('sec-'+id); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }
+function markAll(status){ Object.keys(state).forEach(k=>state[k].status=status); renderSections(); updateStats(); saveDB(); }
+function resetAll(){
+  if(!confirm('Reset semua status, tester, dan catatan?')) return;
+  Object.keys(state).forEach(k=>{
+    const r=state[k]; r.status='To be Executed'; r.tester=''; r.notes=''; r.actualResult=''; r.linkEvidence='';
+  });
+  renderSections(); updateStats(); saveDB();
+}
+
+// ==================== MODULE CRUD ====================
+let _modPlatformId = null;
+let _modEditId = null;
+
+function openAddModuleModal(platformId){
+  _modPlatformId = platformId;
+  _modEditId = null;
+  document.getElementById('modal-module-title').textContent = 'Tambah Module';
+  document.getElementById('inp-module-name').value = '';
+  document.getElementById('modal-module').classList.add('show');
+  setTimeout(()=>document.getElementById('inp-module-name').focus(),120);
+}
+function closeModuleModal(e){
+  if(e && e.target !== document.getElementById('modal-module')) return;
+  document.getElementById('modal-module').classList.remove('show');
+  _modPlatformId = null;
+  _modEditId = null;
+}
+function submitModule(){
+  const name = document.getElementById('inp-module-name').value.trim();
+  if(!name){ showToast('Nama module wajib diisi','error'); return; }
+  const platform = platforms.find(p=>p.id===_modPlatformId);
+  if(!platform){ showToast('Platform tidak ditemukan','error'); return; }
+
+  if(_modEditId){
+    // Edit
+    const item = platform.items.find(it=>it.id===_modEditId);
+    if(item) item.name = name;
+    showToast(`Module "${name}" diperbarui`);
+  } else {
+    // Add
+    const newId = genId('mod');
+    platform.items.push({id:newId, name});
+    state[`${_modPlatformId}-${newId}`] = mkRow();
+    showToast(`Module "${name}" ditambahkan`);
+  }
+
+  saveDB();
+  document.getElementById('modal-module').classList.remove('show');
+  renderSections();
+  renderSidebar();
+  updateStats();
+}
+
+function startEditModule(platformId, moduleId){
+  const platform = platforms.find(p=>p.id===platformId);
+  const item = platform?.items.find(it=>it.id===moduleId);
+  if(!item) return;
+  _modPlatformId = platformId;
+  _modEditId = moduleId;
+  document.getElementById('modal-module-title').textContent = 'Edit Module';
+  document.getElementById('inp-module-name').value = item.name;
+  document.getElementById('modal-module').classList.add('show');
+  setTimeout(()=>document.getElementById('inp-module-name').focus(),120);
+}
+
+function deleteModule(platformId, moduleId){
+  const platform = platforms.find(p=>p.id===platformId);
+  if(!platform) return;
+  const item = platform.items.find(it=>it.id===moduleId);
+  if(!item) return;
+  if(!confirm(`Hapus module "${item.name}"? Data test juga akan dihapus.`)) return;
+  platform.items = platform.items.filter(it=>it.id!==moduleId);
+  delete state[`${platformId}-${moduleId}`];
+  saveDB();
+  renderSections();
+  renderSidebar();
+  updateStats();
+  showToast(`Module "${item.name}" dihapus`);
+}
+
+// ==================== PLATFORM CRUD ====================
+let _selectedColor = PALETTE[0];
+let _editPlatformId = null;
+
+function buildColorPicker(){
+  document.getElementById('color-picker').innerHTML = PALETTE.map(c =>
+    `<div class="color-swatch ${c===_selectedColor?'selected':''}" style="background:${c}" title="${c}" onclick="selectColor('${c}')"></div>`
+  ).join('');
+}
+function selectColor(c){
+  _selectedColor = c;
+  document.querySelectorAll('.color-swatch').forEach(el=>{
+    el.classList.toggle('selected', el.style.background===c || el.title===c);
+  });
+}
+
+function openAddPlatformModal(){
+  _editPlatformId = null;
+  _selectedColor = PALETTE[0];
+  document.getElementById('modal-platform-title').textContent = 'Tambah Platform Baru';
+  document.getElementById('inp-platform-name').value = '';
+  buildColorPicker();
+  document.getElementById('modal-platform').classList.add('show');
+  setTimeout(()=>document.getElementById('inp-platform-name').focus(),120);
+}
+function closePlatformModal(e){
+  if(e && e.target !== document.getElementById('modal-platform')) return;
+  document.getElementById('modal-platform').classList.remove('show');
+}
+function submitPlatform(){
+  const name = document.getElementById('inp-platform-name').value.trim();
+  if(!name){ showToast('Nama platform wajib diisi','error'); return; }
+  const color = _selectedColor;
+
+  if(_editPlatformId){
+    const p = platforms.find(x=>x.id===_editPlatformId);
+    if(p){ p.name=name; p.color=color; }
+    showToast(`Platform "${name}" diperbarui`);
+  } else {
+    const id = genId('plat');
+    platforms.push({id, name, color, items:[]});
+    openSec[id] = true;
+    showToast(`Platform "${name}" ditambahkan`);
+  }
+
+  saveDB();
+  document.getElementById('modal-platform').classList.remove('show');
+  renderSidebar();
+  renderSections();
+  updateStats();
+}
+
+function deletePlatform(platformId){
+  const p = platforms.find(x=>x.id===platformId);
+  if(!p) return;
+  if(!confirm(`Hapus platform "${p.name}" beserta semua module dan datanya?`)) return;
+  p.items.forEach(item => delete state[`${platformId}-${item.id}`]);
+  const idx = platforms.findIndex(x=>x.id===platformId);
+  if(idx>-1) platforms.splice(idx,1);
+  delete openSec[platformId];
+  saveDB();
+  renderSidebar();
+  renderSections();
+  updateStats();
+  showToast(`Platform "${p.name}" dihapus`);
+}
+
+// ==================== KEYBOARD SHORTCUTS ====================
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape'){
+    document.getElementById('modal-platform').classList.remove('show');
+    document.getElementById('modal-module').classList.remove('show');
+  }
+  if(e.key==='Enter'){
+    if(document.getElementById('modal-platform').classList.contains('show')) submitPlatform();
+    if(document.getElementById('modal-module').classList.contains('show')) submitModule();
+  }
+});
+
+// ==================== TOAST ====================
+let _toastTimer;
+function showToast(msg, type=''){
+  clearTimeout(_toastTimer);
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type?' '+type:'');
+  _toastTimer = setTimeout(()=>t.className='toast', 3000);
+}
+
+// ==================== EXPORT ====================
+function buildRows(){
+  let sno=1;
+  const rows=[];
+  platforms.forEach(p => {
+    p.items.forEach(item => {
+      const r = state[`${p.id}-${item.id}`] || mkRow();
+      rows.push([sno++,r.tcId,r.tcType,r.priority,p.name,item.name,r.scope,r.scenario,
+        r.preCond,r.testSteps,r.testData,r.testingType,r.expectedResult,
+        r.actualResult,r.linkEvidence,r.status,r.tester,r.notes]);
+    });
+  });
+  return rows;
+}
+function exportCSV(){
+  const {total,pass,fail,block,tobe,exec}=getStats();
+  const today=new Date().toISOString().slice(0,10);
+  let csv=`"Smoke Test Checklist","${today}"\n`;
+  csv+=`"Manual","${total}","To Be Executed","${tobe}","Executed","${exec}","Passed","${pass}","Failed","${fail}","Blocked","${block}"\n\n`;
+  csv+=HEADERS.map(h=>`"${h}"`).join(',')+'\n';
+  buildRows().forEach(row=>{csv+=row.map(c=>`"${(c||'').toString().replace(/"/g,'""')}"`).join(',')+'\n';});
+  const blob=new Blob(["\uFEFF"+csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=`smoketest_${today}.csv`; a.click();
+  URL.revokeObjectURL(url);
+}
+function exportXLSX(){
+  const {total,pass,fail,block,tobe,exec}=getStats();
+  const today=new Date().toISOString().slice(0,10);
+  const wb=XLSX.utils.book_new();
+  const summaryRows=[["Smoke Test Checklist",today],[],["Manual","To Be Executed","Executed","Passed","Failed","Blocked"],[total,tobe,exec,pass,fail,block],[]];
+  const dataRows=[HEADERS,...buildRows()];
+  const ws=XLSX.utils.aoa_to_sheet([...summaryRows,...dataRows]);
+  ws['!cols']=[6,10,10,9,22,20,14,28,24,32,18,14,28,28,22,16,14,18].map(w=>({wch:w}));
+  const headerRowIdx=summaryRows.length;
+  const hStyle={font:{bold:true,color:{rgb:"FFFFFF"},sz:10},fill:{fgColor:{rgb:"1E293B"}},alignment:{horizontal:"center",wrapText:true}};
+  HEADERS.forEach((_,ci)=>{
+    const addr=XLSX.utils.encode_cell({r:headerRowIdx,c:ci});
+    if(!ws[addr]) ws[addr]={v:'',t:'s'};
+    ws[addr].s=hStyle;
+  });
+  const statusColIdx=HEADERS.indexOf("Status Manual");
+  const priColIdx=HEADERS.indexOf("Priority");
+  const statusColors={'Passed':{bg:'0A1F12',fg:'22C55E'},'Failed':{bg:'1A0505',fg:'EF4444'},'Blocked':{bg:'160F2A',fg:'A855F7'},'To be Executed':{bg:'1C1206',fg:'F59E0B'}};
+  const priColors={'High':{bg:'1A0505',fg:'EF4444'},'Medium':{bg:'1C1206',fg:'F59E0B'},'Low':{bg:'1C2028',fg:'6B7280'}};
+  buildRows().forEach((row,ri)=>{
+    const rowIdx=headerRowIdx+1+ri;
+    const sc=statusColors[row[statusColIdx]];
+    if(sc){const addr=XLSX.utils.encode_cell({r:rowIdx,c:statusColIdx});if(ws[addr])ws[addr].s={font:{bold:true,color:{rgb:sc.fg}},fill:{fgColor:{rgb:sc.bg}},alignment:{horizontal:"center"}};}
+    const pc=priColors[row[priColIdx]];
+    if(pc){const addr=XLSX.utils.encode_cell({r:rowIdx,c:priColIdx});if(ws[addr])ws[addr].s={font:{color:{rgb:pc.fg}},fill:{fgColor:{rgb:pc.bg}},alignment:{horizontal:"center"}};}
+  });
+  if(ws['A1'])ws['A1'].s={font:{bold:true,sz:14,color:{rgb:"E8EAF0"}}};
+  if(ws['A3'])ws['A3'].s={font:{bold:true,color:{rgb:"6B7280"}}};
+  XLSX.utils.book_append_sheet(wb,ws,"Smoke Test");
+  const summWs=XLSX.utils.aoa_to_sheet([["Metric","Value"],["Total Manual",total],["To Be Executed",tobe],["Executed",exec],["Passed",pass],["Failed",fail],["Blocked",block],["Pass Rate (%)",total?Math.round(pass/total*100):0]]);
+  summWs['!cols']=[{wch:22},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,summWs,"Summary");
+  XLSX.writeFile(wb,`smoketest_${today}.xlsx`);
+}
+
+// ==================== INIT ====================
+function init(){
+  const now=new Date();
+  document.getElementById('page-sub').textContent=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  document.getElementById('today-tag').textContent=now.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}).toUpperCase();
+  renderSidebar();
+  renderSections();
+  updateStats();
+}
+init();
+</script>
+</body>
+</html>
